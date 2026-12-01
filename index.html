@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador Fábrica 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --papel:#070C14;
+  --painel:#0B121E;
+  --superficie:#0F1929;
+  --superficie-alt:#132033;
+  --tinta:#E6F1FF;
+  --muda:#7E96B4;
+  --linha:#1D314D;
+  --linha-ativa:#00E5FF;
+  --azul:#00C8FF;
+  --azul-profundo:#0077B6;
+  --verde:#00E676;
+  --ambar:#FFB300;
+  --cinza:#4A5D75;
+  --alerta:#FF3D57;
+  --roxo:#B388FF;
+  --glow-ciano:0 0 14px rgba(0,229,255,.18);
+  --glow-btn:0 0 18px rgba(0,200,255,.32);
+  --fonte:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  font:13.5px/1.45 var(--fonte);
+  color:var(--tinta);
+  background:
+    radial-gradient(circle at 80% 10%, rgba(0,229,255,.06), transparent 45%),
+    linear-gradient(to right, rgba(0,229,255,.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0,229,255,.025) 1px, transparent 1px),
+    var(--painel);
+  background-size:auto, 28px 28px, 28px 28px, auto;
+  display:grid;
+  grid-template-columns:346px minmax(0,1fr);
+}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--painel)}
+::-webkit-scrollbar-thumb{background:#213754;border-radius:999px}
+::-webkit-scrollbar-thumb:hover{background:var(--azul)}
+
+aside{
+  border-right:1px solid var(--linha);
+  height:100vh;
+  overflow-y:auto;
+  padding:0 16px 28px;
+  background:linear-gradient(180deg, rgba(13,22,36,.96) 0%, rgba(8,14,24,.98) 100%);
+  box-shadow:4px 0 24px rgba(0,0,0,.35);
+}
+main{height:100vh;overflow-y:auto}
+
+h1{
+  font-size:17px;
+  font-weight:600;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  margin:18px 0 2px;
+  color:var(--tinta);
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+h1::before{
+  content:"";
+  display:inline-block;
+  width:8px;
+  height:8px;
+  background:var(--linha-ativa);
+  box-shadow:0 0 10px var(--linha-ativa);
+  transform:rotate(45deg);
+}
+.sub{color:var(--muda);margin:0 0 12px;font-size:12px;font-family:var(--mono);letter-spacing:.04em}
+
+h2{
+  font-size:12px;
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:.1em;
+  color:var(--azul);
+  margin:0 0 10px;
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+h2::before{
+  content:"//";
+  font-family:var(--mono);
+  color:rgba(0,229,255,.55);
+  font-weight:500;
+}
+
+section.bloco{
+  border-top:1px solid var(--linha);
+  padding:14px 0;
+  position:relative;
+}
+
+label{
+  display:block;
+  font-size:11.5px;
+  letter-spacing:.03em;
+  color:var(--muda);
+  margin:9px 0 3px;
+  font-weight:500;
+}
+
+input[type=text],input[type=number],select{
+  width:100%;
+  font:13px/1.35 var(--mono);
+  color:var(--tinta);
+  background:var(--superficie);
+  border:1px solid var(--linha);
+  padding:6px 8px;
+  border-radius:4px;
+  transition:border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+input[type=text]:hover,input[type=number]:hover,select:hover{
+  border-color:#2D4B73;
+  background:var(--superficie-alt);
+}
+input:focus-visible,select:focus-visible,button:focus-visible{
+  outline:none;
+  border-color:var(--linha-ativa);
+  box-shadow:0 0 0 2px rgba(0,229,255,.2);
+}
+
+.dupla{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+.check{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  margin:9px 0 0;
+  color:var(--tinta);
+  font-size:12.5px;
+  cursor:pointer;
+}
+.check input{margin:0;accent-color:var(--linha-ativa);cursor:pointer}
+
+button{
+  font:500 12.5px/1.2 var(--fonte);
+  letter-spacing:.02em;
+  cursor:pointer;
+  border:1px solid rgba(0,200,255,.45);
+  background:rgba(0,200,255,.07);
+  color:var(--tinta);
+  padding:7px 11px;
+  border-radius:4px;
+  transition:all .16s ease;
+}
+button:hover{
+  background:rgba(0,229,255,.16);
+  border-color:var(--linha-ativa);
+  box-shadow:var(--glow-ciano);
+  transform:translateY(-1px);
+}
+button:active{transform:translateY(0)}
+
+button.principal{
+  background:linear-gradient(135deg, #00A8E8 0%, #0066B2 100%);
+  border:1px solid var(--linha-ativa);
+  color:#F4FBFF;
+  width:100%;
+  padding:10px 12px;
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:.08em;
+  box-shadow:var(--glow-btn);
+}
+button.principal:hover{
+  background:linear-gradient(135deg, #19D3FF 0%, #0077CC 100%);
+  box-shadow:0 0 24px rgba(0,229,255,.45);
+}
+button:disabled{opacity:.4;cursor:not-allowed;box-shadow:none;transform:none}
+
+.linha-btn{display:flex;gap:8px}
+.linha-btn>*{flex:1}
+
+.arquivo{
+  display:block;
+  text-align:center;
+  border:1px dashed rgba(0,229,255,.5);
+  background:rgba(0,229,255,.04);
+  color:var(--linha-ativa);
+  padding:9px;
+  border-radius:4px;
+  cursor:pointer;
+  margin:0;
+  font-weight:500;
+  letter-spacing:.02em;
+  transition:all .16s ease;
+}
+.arquivo:hover{
+  background:rgba(0,229,255,.12);
+  border-color:var(--linha-ativa);
+  box-shadow:var(--glow-ciano);
+}
+.arquivo input{display:none}
+
+#lista{
+  list-style:none;
+  margin:10px 0 0;
+  padding:0;
+  border:1px solid var(--linha);
+  border-radius:4px;
+  background:var(--superficie);
+  overflow:hidden;
+}
+#lista:empty::after{
+  content:"Envie um .stl ou adicione uma estação vazia.";
+  display:block;
+  padding:11px;
+  color:var(--muda);
+  font-size:12px;
+}
+#lista li{
+  display:grid;
+  grid-template-columns:24px 1fr auto auto auto auto;
+  align-items:center;
+  gap:4px;
+  padding:5px 7px;
+  border-bottom:1px solid rgba(29,49,77,.7);
+  cursor:pointer;
+  transition:background .14s ease;
+}
+#lista li:hover{background:var(--superficie-alt)}
+#lista li:last-child{border-bottom:0}
+#lista li.sel{
+  background:rgba(0,229,255,.14);
+  box-shadow:inset 3px 0 0 var(--linha-ativa);
+}
+#lista .n{color:var(--azul);font-family:var(--mono);font-size:11.5px;font-variant-numeric:tabular-nums}
+#lista .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+#lista .tc{color:var(--muda);font-family:var(--mono);font-size:11.5px;font-variant-numeric:tabular-nums}
+#lista button{padding:0 5px;border:0;background:none;color:var(--muda);line-height:1.6;box-shadow:none;transform:none}
+#lista button:hover{color:var(--linha-ativa);background:none}
+#lista button.del:hover{color:var(--alerta);background:none}
+
+#editor{
+  margin-top:10px;
+  padding:10px;
+  background:rgba(15,25,41,.65);
+  border:1px solid var(--linha);
+  border-radius:4px;
+}
+#editor[hidden]{display:none}
+
+.sub-box{
+  margin-top:10px;
+  padding-top:8px;
+  border-top:1px dashed var(--linha);
+}
+
+.dica{font-size:11.5px;color:var(--muda);margin:6px 0 0;line-height:1.4}
+
+#viewport{
+  height:56vh;
+  min-height:360px;
+  background:
+    radial-gradient(circle at 50% 40%, rgba(0,229,255,.08), transparent 65%),
+    var(--papel);
+  position:relative;
+  border-bottom:1px solid var(--linha);
+  overflow:hidden;
+}
+#viewport::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  box-shadow:inset 0 0 60px rgba(0,0,0,.55);
+}
+#viewport canvas{display:block}
+
+#barra{
+  display:grid;
+  grid-template-columns:auto 1fr auto auto;
+  gap:12px;
+  align-items:center;
+  padding:9px 16px;
+  border-bottom:1px solid var(--linha);
+  background:var(--painel);
+}
+#barra input[type=range]{
+  width:100%;
+  accent-color:var(--linha-ativa);
+  cursor:pointer;
+}
+#barra select{width:auto;padding:5px 8px;font-size:12px}
+#tempo-txt{
+  font-family:var(--mono);
+  font-size:12.5px;
+  color:var(--linha-ativa);
+  font-variant-numeric:tabular-nums;
+  min-width:118px;
+  text-align:right;
+}
+
+.legenda{
+  display:flex;
+  flex-wrap:wrap;
+  gap:16px;
+  font-size:12px;
+  color:var(--muda);
+  padding:7px 16px;
+  border-bottom:1px solid var(--linha);
+  background:rgba(11,18,30,.85);
+}
+.legenda span{display:inline-flex;align-items:center}
+.legenda i{
+  display:inline-block;
+  width:10px;
+  height:10px;
+  margin-right:6px;
+  border-radius:2px;
+  box-shadow:0 0 6px currentColor;
+}
+
+#res{padding:10px 20px 44px}
+#res[hidden]{display:none}
+
+.kpis{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(155px,1fr));
+  gap:10px;
+  margin-top:12px;
+}
+.kpi{
+  padding:12px 14px;
+  background:var(--superficie);
+  border:1px solid var(--linha);
+  border-top:2px solid var(--azul);
+  border-radius:4px;
+  box-shadow:0 4px 16px rgba(0,0,0,.22);
+}
+.kpi b{
+  display:block;
+  font-family:var(--mono);
+  font-size:21px;
+  font-weight:600;
+  color:var(--tinta);
+  font-variant-numeric:tabular-nums;
+  margin-bottom:2px;
+}
+.kpi span{color:var(--muda);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
+
+#diag{margin:16px 0 0;padding:0 0 0 18px;color:var(--tinta)}
+#diag li{margin:5px 0}
+
+#res h3{
+  font-size:13px;
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:.08em;
+  color:var(--azul);
+  margin:24px 0 8px;
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+#res h3::before{
+  content:"▸";
+  color:var(--linha-ativa);
+  font-family:var(--mono);
+}
+
+table{
+  border-collapse:collapse;
+  width:100%;
+  background:var(--superficie);
+  border-radius:4px;
+  overflow:hidden;
+}
+th,td{
+  border:1px solid var(--linha);
+  padding:6px 9px;
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+  font-size:12.5px;
+}
+td{font-family:var(--mono)}
+th:first-child,td:first-child{text-align:left;font-family:var(--fonte)}
+th{
+  font-weight:600;
+  background:var(--superficie-alt);
+  color:var(--azul);
+  font-size:11.5px;
+  text-transform:uppercase;
+  letter-spacing:.04em;
+}
+tbody tr:hover{background:rgba(0,229,255,.04)}
+tr.gargalo td{background:rgba(255,61,87,.14)}
+tr.gargalo td:first-child{box-shadow:inset 3px 0 0 var(--alerta);color:#FF8A9B;font-weight:600}
+
+.graf{
+  width:100%;
+  height:300px;
+  background:var(--superficie);
+  border:1px solid var(--linha);
+  border-radius:4px;
+  padding:4px;
+}
+.graf.alto{height:340px}
+
+#c_lista{
+  list-style:none;
+  margin:10px 0 0;
+  padding:0;
+  border:1px solid var(--linha);
+  border-radius:4px;
+  background:var(--superficie);
+  overflow:hidden;
+}
+#c_lista:empty::after{
+  content:"Nenhum cenário salvo ainda.";
+  display:block;
+  padding:11px;
+  color:var(--muda);
+  font-size:12px;
+}
+#c_lista li{
+  display:grid;
+  grid-template-columns:18px 10px 1fr auto auto;
+  align-items:center;
+  gap:6px;
+  padding:6px 7px;
+  border-bottom:1px solid rgba(29,49,77,.7);
+  cursor:pointer;
+  transition:background .14s ease;
+}
+#c_lista li:hover{background:var(--superficie-alt)}
+#c_lista li:last-child{border-bottom:0}
+#c_lista li.sel{
+  background:rgba(0,229,255,.14);
+  box-shadow:inset 3px 0 0 var(--linha-ativa);
+}
+#c_lista .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+#c_lista .nm small{display:block;color:var(--muda);font-family:var(--mono);font-size:11px}
+#c_lista button{padding:0 5px;border:0;background:none;color:var(--muda);line-height:1.6;box-shadow:none;transform:none}
+#c_lista button:hover{color:var(--linha-ativa);background:none}
+#c_lista button.del:hover{color:var(--alerta);background:none}
+
+.cor{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+#c_lista .cor{margin:0;box-shadow:0 0 6px currentColor}
+
+#cmp{
+  padding:10px 20px 14px;
+  border-bottom:2px solid var(--linha-ativa);
+  background:rgba(11,18,30,.95);
+  box-shadow:0 8px 24px rgba(0,0,0,.35);
+}
+#cmp[hidden]{display:none}
+#cmp h2{font-size:14px;margin:12px 0 6px}
+#cmp h3{
+  font-size:12.5px;
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:.08em;
+  color:var(--azul);
+  margin:22px 0 8px;
+}
+#cmp h4{font-size:12.5px;color:var(--linha-ativa);margin:12px 0 3px;font-family:var(--mono)}
+#cmp ul{margin:2px 0 0;padding-left:18px}
+#cmp .ref{display:flex;align-items:center;gap:8px;margin:6px 0 12px;font-size:12.5px;color:var(--muda)}
+#cmp .ref select{width:auto}
+
+small.d{margin-left:4px;color:var(--muda);font-family:var(--mono);font-size:11px}
+small.bom{color:var(--verde);font-weight:600}
+small.ruim{color:var(--alerta);font-weight:600}
+
+#c_tab{overflow-x:auto;display:block}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.grade .graf{height:240px}
+.grade2{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:10px}
+
+#hud{
+  position:absolute;
+  left:12px;
+  top:12px;
+  z-index:5;
+  background:rgba(9,16,28,.82);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+  border:1px solid rgba(0,229,255,.35);
+  box-shadow:0 6px 22px rgba(0,0,0,.45), inset 0 0 12px rgba(0,229,255,.06);
+  border-radius:5px;
+  padding:8px 10px;
+  font-size:12px;
+  max-width:calc(100% - 24px);
+}
+#hud_pos{
+  font-family:var(--mono);
+  font-weight:600;
+  color:var(--linha-ativa);
+  font-variant-numeric:tabular-nums;
+  margin-bottom:5px;
+}
+#hud .rot{color:var(--muda);margin-right:6px;font-family:var(--mono);font-size:11px}
+#hud_passos{display:inline-flex;gap:3px;vertical-align:middle}
+#hud_passos button{padding:2px 7px;font-size:11.5px;font-family:var(--mono);border-radius:3px;font-variant-numeric:tabular-nums}
+#hud_passos button.on{
+  background:var(--linha-ativa);
+  color:#04101A;
+  border-color:var(--linha-ativa);
+  font-weight:600;
+  box-shadow:0 0 10px rgba(0,229,255,.45);
+}
+#hud_info{color:var(--muda);margin-top:4px;font-family:var(--mono);font-size:11px;font-variant-numeric:tabular-nums}
+
+#lista_pt{
+  list-style:none;
+  margin:10px 0 0;
+  padding:0;
+  border:1px solid var(--linha);
+  border-radius:4px;
+  background:var(--superficie);
+  overflow:hidden;
+}
+#lista_pt:empty::after{
+  content:"Nenhum ponto intermediário.";
+  display:block;
+  padding:11px;
+  color:var(--muda);
+  font-size:12px;
+}
+#lista_pt li{
+  display:grid;
+  grid-template-columns:26px 1fr auto;
+  align-items:center;
+  gap:4px;
+  padding:5px 7px;
+  border-bottom:1px solid rgba(29,49,77,.7);
+  cursor:pointer;
+  transition:background .14s ease;
+}
+#lista_pt li:hover{background:var(--superficie-alt)}
+#lista_pt li:last-child{border-bottom:0}
+#lista_pt li.sel{
+  background:rgba(179,136,255,.15);
+  box-shadow:inset 3px 0 0 var(--roxo);
+}
+#lista_pt .n{color:var(--roxo);font-family:var(--mono);font-weight:600;font-size:11.5px}
+#lista_pt .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+#lista_pt .nm small{display:block;color:var(--muda);font-family:var(--mono);font-size:11px}
+#lista_pt button{padding:0 5px;border:0;background:none;color:var(--muda);line-height:1.6;box-shadow:none;transform:none}
+#lista_pt button:hover{color:var(--linha-ativa);background:none}
+#lista_pt button.del:hover{color:var(--alerta);background:none}
+
+#editor_pt{
+  margin-top:10px;
+  padding:10px;
+  background:rgba(15,25,41,.65);
+  border:1px solid var(--linha);
+  border-radius:4px;
+}
+#editor_pt[hidden]{display:none}
+
+#aviso{
+  background:rgba(255,179,0,.12);
+  border-bottom:1px solid rgba(255,179,0,.45);
+  color:#FFD56B;
+  padding:7px 16px;
+  font-size:12.5px;
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+}
+#aviso[hidden]{display:none}
+#aviso button{margin-left:8px;padding:3px 9px;font-size:11.5px}
+
+@media (max-width:900px){
+  body{grid-template-columns:1fr;display:block}
+  aside{height:auto;border-right:0;border-bottom:1px solid var(--linha)}
+  main{height:auto}
+}
+</style>
+</head>
+<body>
+<aside>
+  <h1>Simulador lean de fábrica</h1>
+  <p class="sub"><span style="opacity:.7"></span></p>
+
+  <section class="bloco">
+    <h2>Estações</h2>
+    <label class="arquivo">Enviar modelos .stl
+      <input type="file" id="arq" accept=".stl" multiple>
+    </label>
+    <div class="linha-btn" style="margin-top:8px">
+      <button id="btnAdd" type="button">Estação vazia</button>
+      <button id="btnExemplo" type="button">Carregar exemplo</button>
+    </div>
+    <ul id="lista"></ul>
+
+    <div id="editor" hidden>
+      <label for="e_nome">Nome</label>
+      <input type="text" id="e_nome" maxlength="40">
+      <div class="dupla">
+        <div><label for="e_tc">Ciclo normal (min)</label><input type="number" id="e_tc" min="0.05" step="0.1"></div>
+        <div><label for="e_tc_ret">Ciclo no retorno (min)</label><input type="number" id="e_tc_ret" min="0.05" step="0.1" placeholder="igual ao normal"></div>
+      </div>
+      <div class="dupla">
+        <div><label for="e_cv">Variação do ciclo (0 a 1)</label><input type="number" id="e_cv" min="0" max="1" step="0.05"></div>
+        <div><label for="e_passo">Passo das setas (m)</label><input type="number" id="e_passo" value="0.5" min="0.001" step="0.01"></div>
+      </div>
+      <div class="dupla">
+        <div><label for="e_x">Posição X (m)</label><input type="number" id="e_x" step="0.5"></div>
+        <div><label for="e_z">Posição Z (m)</label><input type="number" id="e_z" step="0.5"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="e_op"> Precisa de operador</label>
+
+      <div class="sub-box">
+        <div class="dupla">
+          <div>
+            <label for="e_ret">Retornar ao concluir para</label>
+            <select id="e_ret"></select>
+          </div>
+          <div>
+            <label for="e_max_ret">Máx. retornos/peça</label>
+            <input type="number" id="e_max_ret" min="0" max="20" step="1" value="0">
+          </div>
+        </div>
+        <p class="dica">Define se a peça volta a uma estação anterior após concluir esta etapa.</p>
+      </div>
+
+      <div id="e_stl_box">
+        <div class="dupla">
+          <div><label for="e_esc">Escala do STL</label><input type="number" id="e_esc" step="any" min="0.0001"></div>
+          <div><label class="check" style="margin-top:28px"><input type="checkbox" id="e_zup"> Eixo Z para cima</label></div>
+        </div>
+        <p class="dica" id="e_ext"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloco">
+    <h2>Pontos intermediários</h2>
+    <p class="dica" style="margin-top:0"></p>
+    <button id="btnAddPt" type="button" style="width:100%;margin-top:8px">Adicionar ponto intermediário</button>
+    <ul id="lista_pt"></ul>
+    <div id="editor_pt" hidden>
+      <label for="pt_nome">Nome</label>
+      <input type="text" id="pt_nome" maxlength="40">
+      <div class="dupla">
+        <div><label for="pt_x">Posição X (m)</label><input type="number" id="pt_x" step="0.5"></div>
+        <div><label for="pt_z">Posição Z (m)</label><input type="number" id="pt_z" step="0.5"></div>
+      </div>
+      <label for="pt_de">O operador passa por aqui ao ir entre</label>
+      <select id="pt_de"></select>
+      <label for="pt_para">e</label>
+      <select id="pt_para"></select>
+      <p class="dica"></p>
+    </div>
+  </section>
+
+  <section class="bloco">
+    <h2>Parâmetros</h2>
+    <div class="dupla">
+      <div><label for="p_dur">Duração (min)</label><input type="number" id="p_dur" value="480" min="1"></div>
+      <div><label for="p_che">Chegada média (min)</label><input type="number" id="p_che" value="5" min="0.05" step="0.5"></div>
+    </div>
+    <label for="p_dist">Distribuição das chegadas</label>
+    <select id="p_dist"><option value="exponencial">Exponencial</option><option value="constante">Constante</option></select>
+    <div class="dupla">
+      <div><label for="p_nop">Operadores</label><input type="number" id="p_nop" value="1" min="0" max="50"></div>
+      <div><label for="p_vop">Velocidade a pé (m/min)</label><input type="number" id="p_vop" value="72" min="1"></div>
+    </div>
+    <div class="dupla">
+      <div><label for="p_bx">Posto dos operadores X</label><input type="number" id="p_bx" value="-3" step="0.5"></div>
+      <div><label for="p_bz">Posto dos operadores Z</label><input type="number" id="p_bz" value="4" step="0.5"></div>
+    </div>
+    <button id="btnPosto" type="button" style="margin-top:8px;width:100%">Selecionar posto no 3D</button>
+    <p class="dica"></p>
+    <div class="dupla">
+      <div><label for="p_vt">Transporte de peças (m/min)</label><input type="number" id="p_vt" value="60" min="1"></div>
+      <div><label for="p_seed">Semente aleatória</label><input type="number" id="p_seed" value="1" min="0"></div>
+    </div>
+  </section>
+
+  <section class="bloco">
+    <button class="principal" id="btnSim" type="button">Simular</button>
+    <p class="dica" id="msg"></p>
+  </section>
+  <section class="bloco">
+    <h2>Cenários</h2>
+    <label for="c_nome">Nome do cenário</label>
+    <input type="text" id="c_nome" maxlength="40" placeholder="ex.: Layout inicial">
+    <div class="linha-btn" style="margin-top:8px">
+      <button id="c_novo" type="button">Salvar como novo</button>
+      <button id="c_atual" type="button" disabled>Atualizar ativo</button>
+    </div>
+    <p class="dica"></p>
+    <ul id="c_lista"></ul>
+    <div class="linha-btn" style="margin-top:8px">
+      <button id="c_exp" type="button">Exportar</button>
+      <label class="arquivo" style="padding:6px 10px">Importar<input type="file" id="c_imp" accept=".json"></label>
+    </div>
+  </section>
+
+</aside>
+
+<main>
+  <div id="viewport">
+    <div id="hud">
+      <div id="hud_pos"></div>
+      <div><span class="rot">Passo (m):</span><span id="hud_passos"></span></div>
+      <div id="hud_info"></div>
+      <label class="check" style="margin:4px 0 0;font-size:12px"><input type="checkbox" id="mover" checked> Clicar no piso move o objeto selecionado</label>
+      <button type="button" id="hud_topo" style="margin-top:5px;padding:2px 8px;font-size:12px">Vista superior</button>
+    </div>
+  </div>
+  <div id="barra">
+    <button id="btnPlay" type="button">Reproduzir</button>
+    <input type="range" id="tempo" min="0" max="480" step="any" value="0" aria-label="Tempo simulado">
+    <span id="tempo-txt">0 / 480 min</span>
+    <select id="vel" aria-label="Velocidade da animação">
+      <option value="0.5">0,5 min/s (lenta)</option><option value="1">1 min/s</option><option value="2">2 min/s</option>
+      <option value="5">5 min/s</option><option value="15" selected>15 min/s</option>
+      <option value="40">40 min/s</option><option value="120">120 min/s</option>
+    </select>
+  </div>
+  <div id="aviso" hidden>⚠ O layout ou os parâmetros mudaram desde a última simulação: a animação e os resultados abaixo ainda mostram o layout antigo. <button type="button" id="btnAviso">Simular agora</button></div>
+  <div class="legenda">
+    <span><i style="background:var(--verde);color:var(--verde)"></i>Trabalhando</span>
+    <span><i style="background:var(--ambar);color:var(--ambar)"></i>Aguardando operador</span>
+    <span><i style="background:var(--cinza);color:var(--cinza)"></i>Ocioso</span>
+    <span><i style="background:#1F4E79;color:#00C8FF"></i>Peças na fila</span>
+    <span><i style="background:#F2B705;color:#F2B705"></i>Operador</span>
+    <span><i style="background:#7B5EA7;color:#B388FF"></i>Ponto intermediário</span>
+    <span><i style="background:#FF6B35;color:#FF6B35"></i>Rota de retorno</span>
+  </div>
+
+  <div id="cmp" hidden>
+    <h2>Comparação de cenários</h2>
+    <div class="ref"><label for="c_ref" style="margin:0">Referência</label><select id="c_ref"></select>
+      <span>Verde = melhor que a referência, vermelho = pior.</span></div>
+    <table id="c_tab"></table>
+    <h3>O que mudou em relação à referência</h3>
+    <div id="c_diff"></div>
+    <h3>Indicadores</h3>
+    <div class="grade"><div id="c_g1" class="graf"></div><div id="c_g2" class="graf"></div><div id="c_g3" class="graf"></div><div id="c_g4" class="graf"></div></div>
+    <h3>Ocupação por estação (%)</h3>
+    <div id="c_util" class="graf"></div>
+    <h3>Layout visto de cima (○ = posto dos operadores)</h3>
+    <div id="c_lay" class="graf alto"></div>
+    <h3>Diagrama de espaguete por cenário (vista superior, mesma escala)</h3>
+    <div id="c_esp" class="grade2"></div>
+    <h3>WIP ao longo do tempo</h3>
+    <div id="c_wip" class="graf"></div>
+  </div>
+
+  <div id="res" hidden>
+    <div class="kpis" id="kpis"></div>
+    <ul id="diag"></ul>
+    <h3>Utilização por estação</h3>
+    <table id="t_est"></table>
+    <h3>Operadores</h3>
+    <table id="t_op"></table>
+    <h3>Diagrama de espaguete (vista superior)</h3>
+    <p class="dica">Cada linha é um deslocamento de operador, com a cor do operador; onde as linhas se acumulam, o trânsito é maior. Os números vermelhos contam as viagens por trecho. A cor de fundo da estação vai de clara a avermelhada conforme a ocupação, e a borda vermelha marca o gargalo. Ligue "Fluxo de peças" na legenda para ver o caminho do material.</p>
+    <div id="g_esp" class="graf"></div>
+    <h3>Distribuição do tempo por estação (%)</h3>
+    <div id="g_util" class="graf"></div>
+    <h3>Linha do tempo dos estados (Gantt)</h3>
+    <div id="g_gantt" class="graf alto"></div>
+    <h3>Fluxo de peças (Sankey)</h3>
+    <div id="g_sankey" class="graf"></div>
+    <h3>Peças em processo (WIP) ao longo do tempo</h3>
+    <div id="g_wip" class="graf"></div>
+  </div>
+</main>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/OrbitControls.js"></script>
+<script src="lib/STLLoader.js"></script>
+<script src="lib/plotly.min.js" charset="utf-8"></script>
+<script src="sim.js?v=9"></script>
+<script src="app.js?v=9"></script>
+</body>
+</html>

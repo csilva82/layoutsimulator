@@ -1,0 +1,15 @@
+Simulador lean de fábrica (HTML + JavaScript) — com Retorno e Ciclo Diferenciado
+
+Como usar:
+  Substitua os arquivos index.html, app.js e sim.js da sua pasta pelos arquivos deste pacote
+  (mantendo a pasta lib/ original) e abra o index.html no navegador.
+
+Novidades implementadas:
+  1. Retornar ao concluir para + Máx. retornos/peça:
+     Permite que uma peça saia de uma estação (ex.: Torno CNC) e retorne a uma estação
+     anterior (ex.: Corte) antes de prosseguir na linha.
+  2. Ciclo no retorno (min):
+     Define um tempo de ciclo específico quando a peça chega na estação via retorno
+     (se ficar em branco, usa o ciclo normal).
+  3. Indicador visual no 3D e na lista:
+     Seta laranja curva no piso 3D ligando a estação de origem à estação de retorno e ícone ↺ na lista.
