@@ -124,7 +124,12 @@
     });
     if (params.n_op === 0 && lista.some(e => e.op))
       return {erro: 'Há estações que precisam de operador, mas o número de operadores é 0.'};
-    return {cfg: {params, estacoes: lista}};
+    const pontos = (d.pontos || []).slice(0, 50).map((q, i) => ({
+      id: q.id, nome: String(q.nome || `Ponto ${i + 1}`).slice(0, 40),
+      x: num(q.x, -1000, 1000, 0), z: num(q.z, -1000, 1000, 0),
+      de: q.de, para: q.para,                 // ids de estação, ou 'base' (posto dos operadores)
+    }));
+    return {cfg: {params, estacoes: lista, pontos}};
   }
 
   function simular(cfg) {
@@ -139,7 +144,7 @@
     const ops = [];
     for (let i = 0; i < p.n_op; i++) {
       const o = new Objeto(sim, `Operador ${i + 1}`);
-      Object.assign(o, {pos: [p.base_x, p.base_z], vel: p.vel_op, segs: [], distancia: 0});
+      Object.assign(o, {pos: [p.base_x, p.base_z], vel: p.vel_op, segs: [], distancia: 0, loc: 'base'});
       ops.push(o);
     }
     const ociosos = ops.slice();     // operadores livres
@@ -154,6 +159,28 @@
         processadas: 0, filaHist: [[0, 0]], esperas: [],
       });
     });
+
+    // pontos intermediários: ao ir entre dois locais, o operador passa pelos pontos, na ordem
+    const idx = new Map(ests.map(e => [e.id, e.idx]));
+    const pontos = (cfg.pontos || []).map(q => Object.assign({}, q, {passagens: 0}));
+    const loc = v => v === 'base' ? 'base' : idx.has(v) ? String(idx.get(v)) : null;
+    const rotas = new Map();
+    pontos.forEach(q => {
+      const a = loc(q.de), b = loc(q.para);
+      if (a === null || b === null || a === b) return;
+      const k = a + '|' + b, k2 = b + '|' + a;       // vale nos dois sentidos (ordem invertida na volta)
+      if (!rotas.has(k)) rotas.set(k, []);
+      rotas.get(k).push(q);
+      if (!rotas.has(k2)) rotas.set(k2, []);
+      rotas.get(k2).unshift(q);
+    });
+    function caminho(o, e) {
+      const via = rotas.get(o.loc + '|' + e.idx) || [];
+      const pts = [o.pos].concat(via.map(q => [q.x, q.z]), [e.posOp]);
+      let tot = 0;
+      for (let i = 0; i + 1 < pts.length; i++) tot += dist(pts[i], pts[i + 1]);
+      return {pts, via, tot};
+    }
 
     const lead = [], va = [], wip = [[0, 0]];
     let wipN = 0;
@@ -186,20 +213,29 @@
       if (!ociosos.length) { esperando.push(e); return; }
       let k = 0, melhor = Infinity;
       ociosos.forEach((o, j) => {
-        const d = dist(o.pos, e.posOp);
+        const d = caminho(o, e).tot;
         if (d < melhor) { melhor = d; k = j; }
       });
       atribuir(ociosos.splice(k, 1)[0], e);
     }
-    function atribuir(o, e) {             // FootPath: operador anda até o posto da estação
-      const d = dist(o.pos, e.posOp);
-      if (d < 1e-6) { trabalhar(e, o); return; }
-      const dt = d / o.vel, t0 = sim.now;
+    function atribuir(o, e) {             // FootPath: anda até o posto da estação, passando pelos pontos
+      const {pts, via, tot} = caminho(o, e);
+      if (tot < 1e-6) { o.loc = String(e.idx); trabalhar(e, o); return; }
+      const dt = tot / o.vel, t0 = sim.now;
       o.set('andando');
       agendar(dt, () => {
-        o.segs.push([r3(t0), r3(t0 + dt), r3(o.pos[0]), r3(o.pos[1]), r3(e.posOp[0]), r3(e.posOp[1])]);
+        let t = t0;
+        for (let i = 0; i + 1 < pts.length; i++) {
+          const d = dist(pts[i], pts[i + 1]);
+          if (d < 1e-9) continue;
+          const t1 = t + d / o.vel;
+          o.segs.push([r3(t), r3(t1), r3(pts[i][0]), r3(pts[i][1]), r3(pts[i + 1][0]), r3(pts[i + 1][1])]);
+          t = t1;
+        }
+        via.forEach(q => q.passagens++);
         o.pos = e.posOp.slice();
-        o.distancia += d;
+        o.loc = String(e.idx);
+        o.distancia += tot;
         trabalhar(e, o);
       });
     }
@@ -308,6 +344,7 @@
       resumo: {concluidas: n, throughput_h: r1(60 * n / dur), lead_time: r2(leadMed),
                wip_medio: r2(wipMed), pce: r1(pce), va_medio: r2(vaMed)},
       estacoes: estOut, operadores: opOut,
+      pontos: pontos.map(q => ({nome: q.nome, x: q.x, z: q.z, de: q.de, para: q.para, passagens: q.passagens})),
       flows: Array.from(flows.values()),
       wip: wip.filter((_, i) => i % passo === 0),
       diagnostico: diag,

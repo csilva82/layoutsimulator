@@ -4,6 +4,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 
 // ---------- estado ----------
 let estacoes = [], selId = null, nextId = 1, R = null;
+let selBase = false;
+let pontos = [], selPonto = null, nextPid = 1;   // pontos intermediários      // true = o posto dos operadores é o objeto selecionado
 let playing = false, ultimo = 0;
 let vis = {};           // id -> {mat, fila:[meshes]}
 let opMeshes = [];
@@ -132,10 +134,51 @@ function desenhar() {
 
   // posto dos operadores
   const bx = +$('p_bx').value || 0, bz = +$('p_bz').value || 0;
-  const posto = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.65, 32).rotateX(-Math.PI / 2),
-                               new THREE.MeshBasicMaterial({color: 0xE8A317}));
-  posto.position.set(bx, 0.02, bz);
+  const posto = new THREE.Group();
+  posto.userData.base = true;
+  posto.position.set(bx, 0, bz);
+  const disco = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.06, 32),
+                               new THREE.MeshStandardMaterial({color: 0xE8A317}));
+  disco.position.y = 0.03;
+  posto.add(disco);
+  if (selBase) {
+    const anel = new THREE.Mesh(new THREE.RingGeometry(0.8, 0.95, 40).rotateX(-Math.PI / 2),
+                                new THREE.MeshBasicMaterial({color: 0x1F4E79}));
+    anel.position.y = 0.04;
+    posto.add(anel);
+  }
+  const lbp = etiqueta('Posto operadores');
+  lbp.position.set(0, 1.0, 0);
+  posto.add(lbp);
   grpBase.add(posto);
+  const posLoc = v => v === 'base' ? [bx, bz] : (() => { const e = estacoes.find(x => x.id === v); return e ? [e.x, e.z + 1.5] : null; })();
+  pontos.forEach((p, i) => {
+    const g = new THREE.Group();
+    g.userData.ponto = p.id;
+    g.position.set(p.x, 0, p.z);
+    const cor = new THREE.MeshStandardMaterial({color: 0x7B5EA7});
+    const disco = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 24), cor);
+    disco.position.y = 0.025;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.8, 4), cor);
+    cone.position.y = 0.45;
+    g.add(disco, cone);
+    if (p.id === selPonto) {
+      const anel = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.85, 40).rotateX(-Math.PI / 2),
+                                  new THREE.MeshBasicMaterial({color: 0x1F4E79}));
+      anel.position.y = 0.04;
+      g.add(anel);
+    }
+    const lb = etiqueta(`P${i + 1}. ${p.nome}`);
+    lb.position.set(0, 1.4, 0);
+    g.add(lb);
+    grpBase.add(g);
+    const a = posLoc(p.de), b = posLoc(p.para);     // trecho ao qual o ponto pertence
+    if (a && b) {
+      const pts = [new THREE.Vector3(a[0], 0.04, a[1]), new THREE.Vector3(p.x, 0.04, p.z), new THREE.Vector3(b[0], 0.04, b[1])];
+      grpBase.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+                                 new THREE.LineBasicMaterial({color: 0x7B5EA7, transparent: true, opacity: 0.55})));
+    }
+  });
   if (R) aplicarTempo(+$('tempo').value);
 }
 
@@ -230,21 +273,20 @@ renderer.domElement.addEventListener('pointerup', e => {
   const r = renderer.domElement.getBoundingClientRect();
   rc.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1,
                                      -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-  const hit = rc.intersectObjects(grpEst.children, true).filter(h => h.object.type === 'Mesh');
+  const hit = rc.intersectObjects([grpEst, grpBase], true).filter(h => h.object.type === 'Mesh');
   if (hit.length) {
     let o = hit[0].object;
-    while (o && o.userData.id === undefined) o = o.parent;
-    if (o) selecionar(o.userData.id);
+    while (o && o.userData.id === undefined && !o.userData.base && o.userData.ponto === undefined) o = o.parent;
+    if (o) {
+      if (o.userData.base) selecionarBase();
+      else if (o.userData.ponto !== undefined) selecionarPonto(o.userData.ponto);
+      else selecionar(o.userData.id);
+    }
     return;
   }
-  const s = sel();
-  if (!s || !$('mover').checked) return;
+  if ((!sel() && !selBase && !selPt()) || !$('mover').checked) return;
   const h = rc.intersectObject(piso);
-  if (h.length) {
-    s.x = +h[0].point.x.toFixed(1);
-    s.z = +h[0].point.z.toFixed(1);
-    preencherEditor(); desenhar();
-  }
+  if (h.length) setAlvo(+h[0].point.x.toFixed(1), +h[0].point.z.toFixed(1));
 });
 
 
@@ -261,7 +303,10 @@ function atualizarHud() {
   $('hud_passos').innerHTML = ESCALA.map(v =>
     `<button type="button" data-p="${v}" class="${Math.abs(v - p) < 1e-9 ? 'on' : ''}">${fm(v)}</button>`).join('');
   const e = sel();
-  $('hud_pos').textContent = e ? `${e.nome} · X ${fm(e.x)} m · Z ${fm(e.z)} m` : 'Nenhuma estação selecionada';
+  $('hud_pos').textContent = selBase
+    ? `Posto dos operadores · X ${fm(+$('p_bx').value || 0)} m · Z ${fm(+$('p_bz').value || 0)} m`
+    : selPt() ? `Ponto intermediário ${selPt().nome} · X ${fm(selPt().x)} m · Z ${fm(selPt().z)} m`
+    : e ? `${e.nome} · X ${fm(e.x)} m · Z ${fm(e.z)} m` : 'Nenhuma estação selecionada';
   $('hud_info').textContent = `Setas: ${fm(p)} m · Shift: ${fm(p * 10)} m`;
 }
 $('hud_passos').addEventListener('click', ev => {
@@ -288,8 +333,8 @@ window.addEventListener('keydown', ev => {
     setPasso(ESCALA[j]); return;
   }
   if (!ev.key.startsWith('Arrow')) return;
-  const e = sel();
-  if (!e) return;
+  const pa = posAlvo();
+  if (!pa) return;
   const dx = camera.position.x - controls.target.x, dz = camera.position.z - controls.target.z;
   const f = Math.abs(dx) > Math.abs(dz) ? [-Math.sign(dx), 0] : [0, -Math.sign(dz)];   // frente (eixo mais próximo)
   const r = [-f[1], f[0]];                                                              // direita da tela
@@ -297,9 +342,7 @@ window.addEventListener('keydown', ev => {
   const m = {ArrowUp: f, ArrowDown: [-f[0], -f[1]], ArrowRight: r, ArrowLeft: [-r[0], -r[1]]}[ev.key];
   if (!m) return;
   ev.preventDefault();
-  e.x = +(e.x + m[0] * passo).toFixed(3);
-  e.z = +(e.z + m[1] * passo).toFixed(3);
-  preencherEditor(); desenhar();
+  setAlvo(+(pa[0] + m[0] * passo).toFixed(3), +(pa[1] + m[1] * passo).toFixed(3));
 });
 
 // ---------- estações e editor ----------
@@ -312,14 +355,29 @@ function addEstacao(d = {}) {
     geo: null, esc: 1, zup: true, ext: null
   }, d);
   estacoes.push(e);
-  selId = e.id;
+  selId = e.id; selBase = false; selPonto = null;
   renderLista(); preencherEditor(); desenhar();
   return e;
 }
 
 function selecionar(id) {
-  selId = id;
+  selId = id; selBase = false; selPonto = null;
   renderLista(); preencherEditor(); desenhar();
+}
+function selecionarBase() {
+  selBase = true; selId = null; selPonto = null;
+  renderLista(); preencherEditor(); desenhar();
+}
+// o alvo do movimento é a estação selecionada ou o posto dos operadores
+const selPt = () => pontos.find(p => p.id === selPonto);
+const posAlvo = () => selBase ? [+$('p_bx').value || 0, +$('p_bz').value || 0]
+                              : selPt() ? [selPt().x, selPt().z]
+                              : (sel() ? [sel().x, sel().z] : null);
+function setAlvo(x, z) {
+  if (selBase) { $('p_bx').value = x; $('p_bz').value = z; }
+  else if (selPt()) { selPt().x = x; selPt().z = z; }
+  else { const s = sel(); if (!s) return; s.x = x; s.z = z; }
+  preencherEditor(); desenhar();
 }
 
 function renderLista() {
@@ -342,7 +400,7 @@ function renderLista() {
     li.addEventListener('click', () => selecionar(e.id));
     ul.appendChild(li);
   });
-  // a lista tem 5 colunas: o grid acomoda nome + tc + 3 botões
+  renderListaPt();
 }
 
 function mover(i, d) {
@@ -361,6 +419,7 @@ function remover(i) {
 function preencherEditor() {
   const e = sel();
   atualizarHud();
+  preencherEditorPt();
   $('editor').hidden = !e;
   if (!e) return;
   $('e_nome').value = e.nome; $('e_tc').value = e.tc; $('e_cv').value = e.cv;
@@ -383,7 +442,8 @@ const ligar = (id, campo, tipo) => $(id).addEventListener('input', () => {
 ligar('e_nome', 'nome'); ligar('e_tc', 'tc', 'num'); ligar('e_cv', 'cv', 'num');
 ligar('e_x', 'x', 'num'); ligar('e_z', 'z', 'num'); ligar('e_op', 'op', 'bool');
 ligar('e_esc', 'esc', 'num'); ligar('e_zup', 'zup', 'bool');
-['p_bx', 'p_bz'].forEach(id => $(id).addEventListener('input', desenhar));
+['p_bx', 'p_bz'].forEach(id => $(id).addEventListener('input', () => { desenhar(); atualizarHud(); }));
+$('btnPosto').addEventListener('click', selecionarBase);
 
 $('btnAdd').addEventListener('click', () => addEstacao());
 
@@ -415,6 +475,78 @@ $('arq').addEventListener('change', async ev => {
   ev.target.value = '';
 });
 
+// ---------- pontos intermediários ----------
+const copiaPts = l => l.map(p => ({...p}));
+const nomeLoc = v => v === 'base' ? 'Posto dos operadores'
+  : (() => { const i = estacoes.findIndex(e => e.id === v); return i < 0 ? null : `${i + 1}. ${estacoes[i].nome}`; })();
+const lerTrecho = el => el.value === '' ? null : el.value === 'base' ? 'base' : +el.value;
+
+function addPonto() {
+  let de = 'base', para = estacoes.length ? estacoes[0].id : null, x = 0, z = 3;
+  const i = estacoes.findIndex(e => e.id === selId);
+  if (i >= 0 && i + 1 < estacoes.length) {          // nasce entre a estação selecionada e a seguinte
+    const a = estacoes[i], b = estacoes[i + 1];
+    de = a.id; para = b.id;
+    x = +((a.x + b.x) / 2).toFixed(1); z = +((a.z + b.z) / 2 + 1.5).toFixed(1);
+  }
+  const p = {id: nextPid++, nome: 'Ponto ' + (pontos.length + 1), x, z, de, para};
+  pontos.push(p);
+  selecionarPonto(p.id);
+}
+function selecionarPonto(id) {
+  selPonto = id; selId = null; selBase = false;
+  renderLista(); preencherEditor(); desenhar();
+}
+function renderListaPt() {
+  const ul = $('lista_pt');
+  ul.innerHTML = '';
+  pontos.forEach((p, i) => {
+    const li = document.createElement('li');
+    if (p.id === selPonto) li.className = 'sel';
+    const a = nomeLoc(p.de), b = nomeLoc(p.para);
+    li.innerHTML = `<span class="n">P${i + 1}</span><span class="nm">${esc(p.nome)}<small>${a && b ? esc(a) + ' ↔ ' + esc(b) : 'sem trecho definido'}</small></span>`;
+    const bt = document.createElement('button');
+    bt.type = 'button'; bt.textContent = '✕'; bt.title = 'Remover'; bt.className = 'del';
+    bt.addEventListener('click', ev => {
+      ev.stopPropagation();
+      pontos = pontos.filter(q => q.id !== p.id);
+      if (selPonto === p.id) selPonto = null;
+      renderListaPt(); preencherEditor(); desenhar();
+    });
+    li.appendChild(bt);
+    li.addEventListener('click', () => selecionarPonto(p.id));
+    ul.appendChild(li);
+  });
+}
+function opcoesTrecho(el, valor) {
+  const ops = [['', '— escolha —'], ['base', 'Posto dos operadores']]
+    .concat(estacoes.map((e, i) => [String(e.id), `${i + 1}. ${e.nome}`]));
+  el.innerHTML = ops.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
+  el.value = valor === null || valor === undefined ? '' : String(valor);
+}
+function preencherEditorPt() {
+  const p = selPt();
+  $('editor_pt').hidden = !p;
+  if (!p) return;
+  $('pt_nome').value = p.nome; $('pt_x').value = p.x; $('pt_z').value = p.z;
+  opcoesTrecho($('pt_de'), p.de); opcoesTrecho($('pt_para'), p.para);
+}
+[['pt_nome', 'nome', 0], ['pt_x', 'x', 1], ['pt_z', 'z', 1]].forEach(([id, campo, num]) =>
+  $(id).addEventListener('input', () => {
+    const p = selPt(); if (!p) return;
+    const v = num ? parseFloat($(id).value) : $(id).value;
+    if (num && !isFinite(v)) return;
+    p[campo] = v;
+    renderListaPt(); atualizarHud(); desenhar();
+  }));
+[['pt_de', 'de'], ['pt_para', 'para']].forEach(([id, campo]) =>
+  $(id).addEventListener('change', () => {
+    const p = selPt(); if (!p) return;
+    p[campo] = lerTrecho($(id));
+    renderListaPt(); desenhar();
+  }));
+$('btnAddPt').addEventListener('click', addPonto);
+
 // ---------- simulação ----------
 function lerParams() {
   return {duracao: +$('p_dur').value, chegada: +$('p_che').value, dist: $('p_dist').value,
@@ -423,7 +555,8 @@ function lerParams() {
 }
 function montarBody() {
   return {params: lerParams(),
-          estacoes: estacoes.map(e => ({id: e.id, nome: e.nome, x: e.x, z: e.z, tc: e.tc, cv: e.cv, op: e.op}))};
+          estacoes: estacoes.map(e => ({id: e.id, nome: e.nome, x: e.x, z: e.z, tc: e.tc, cv: e.cv, op: e.op})),
+          pontos: pontos.map(p => ({id: p.id, nome: p.nome, x: p.x, z: p.z, de: p.de, para: p.para}))};
 }
 // roda a simulação com a configuração atual da tela; devolve true se deu certo
 async function simularUI() {
@@ -478,6 +611,7 @@ function limitesEsp(Rs) {                 // mesma janela para todos os cenário
       pt(e.x - w / 2, e.z - d / 2); pt(e.x + w / 2, e.z + d / 2); pt(e.x, e.z + 1.5);
     });
     pt(L.params.base_x, L.params.base_z);
+    (r.pontos || []).forEach(q => pt(q.x, q.z));
     r.operadores.forEach(o => o.segs.forEach(g => { pt(g[2], g[3]); pt(g[4], g[5]); }));
   });
   return [x0 - 1.5, x1 + 1.5, z0 - 1.5, z1 + 1.5];
@@ -532,6 +666,12 @@ function espaguete(div, r, lim, altura, titulo) {
   traces.push({type: 'scatter', mode: 'text', x: pv.map(p => p.x), y: pv.map(p => p.z),
                text: pv.map(p => p.n + '×'), textfont: {size: 10, color: '#C8452D'},
                hoverinfo: 'skip', showlegend: false});
+  if ((r.pontos || []).length)
+    traces.push({type: 'scatter', mode: 'markers+text', name: 'Ponto intermediário',
+                 x: r.pontos.map(q => q.x), y: r.pontos.map(q => q.z),
+                 text: r.pontos.map(q => `${q.nome} (${q.passagens}×)`), textposition: 'bottom center',
+                 textfont: {size: 10, color: '#7B5EA7'}, hoverinfo: 'skip',
+                 marker: {symbol: 'triangle-up', size: 12, color: '#7B5EA7', line: {color: '#1B2B3C', width: 1}}});
   traces.push({type: 'scatter', mode: 'markers', name: 'Posto de trabalho', showlegend: true,
                x: L.estacoes.map(e => e.x), y: L.estacoes.map(e => e.z + 1.5),
                marker: {size: 6, color: '#fff', line: {color: '#1B2B3C', width: 1.5}}, hoverinfo: 'skip'});
@@ -642,13 +782,14 @@ const copiaEst = lista => lista.map(e => ({id: e.id, nome: e.nome, x: e.x, z: e.
 function persistir() {
   try {
     localStorage.setItem(LS, JSON.stringify(cenarios.map(c => ({
-      nome: c.nome, params: c.params,
+      nome: c.nome, params: c.params, pontos: c.pontos || [],
       estacoes: c.estacoes.map(({geo, ...r}) => ({...r, tinhaStl: !!geo}))}))));
   } catch (e) { /* armazenamento indisponível: segue sem salvar no navegador */ }
 }
 
-function calcular(params, lista) {      // roda o motor sobre um cenário já guardado
-  const v = SimLean.validar({params, estacoes: lista.map(e => ({id: e.id, nome: e.nome, x: e.x, z: e.z, tc: e.tc, cv: e.cv, op: e.op}))});
+function calcular(params, lista, pts) {      // roda o motor sobre um cenário já guardado
+  const v = SimLean.validar({params, pontos: pts || [],
+    estacoes: lista.map(e => ({id: e.id, nome: e.nome, x: e.x, z: e.z, tc: e.tc, cv: e.cv, op: e.op}))});
   if (v.erro) return null;
   const r = SimLean.simular(v.cfg);
   r.layout = {params, estacoes: copiaEst(lista)};
@@ -699,7 +840,7 @@ async function salvarCen(atualizar) {
   if ($('btnSim').disabled) return;
   if (!(await simularUI())) return;                // salva sempre com resultado em dia
   const nome = ($('c_nome').value.trim() || 'Cenário ' + nextCen).slice(0, 40);
-  const dados = {nome, params: lerParams(), estacoes: copiaEst(estacoes), R, hora: Date.now()};
+  const dados = {nome, params: lerParams(), estacoes: copiaEst(estacoes), pontos: copiaPts(pontos), R, hora: Date.now()};
   const antigo = atualizar ? cenarios.find(c => c.id === cenAtivo) : null;
   if (antigo) Object.assign(antigo, dados);
   else {
@@ -717,7 +858,9 @@ function carregar(id) {
   estacoes.forEach(e => { if (e._c) e._c.geo.dispose(); });
   estacoes = c.estacoes.map(e => ({...e, ext: e.ext ? e.ext.slice() : null}));   // geo compartilhada, não é alterada
   nextId = Math.max(nextId, ...estacoes.map(e => e.id + 1));
-  selId = estacoes.length ? estacoes[0].id : null;
+  selId = estacoes.length ? estacoes[0].id : null; selBase = false; selPonto = null;
+  pontos = copiaPts(c.pontos || []);
+  nextPid = Math.max(nextPid, ...pontos.map(p => p.id + 1));
   Object.entries(PMAP).forEach(([k, id]) => { $(id).value = c.params[k]; });
   $('c_nome').value = c.nome; cenAtivo = c.id;
   playing = false; $('btnPlay').textContent = 'Reproduzir';
@@ -734,7 +877,7 @@ $('c_atual').addEventListener('click', () => salvarCen(true));
 
 $('c_exp').addEventListener('click', () => {
   if (!cenarios.length) { $('msg').textContent = 'Nenhum cenário para exportar.'; return; }
-  const dados = cenarios.map(c => ({nome: c.nome, params: c.params,
+  const dados = cenarios.map(c => ({nome: c.nome, params: c.params, pontos: c.pontos || [],
     estacoes: c.estacoes.map(({geo, ...r}) => ({...r, tinhaStl: !!geo}))}));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 1)], {type: 'application/json'}));
@@ -746,8 +889,8 @@ $('c_imp').addEventListener('change', async ev => {
     const dados = JSON.parse(await ev.target.files[0].text());
     dados.forEach(d => {
       const est = d.estacoes.map(e => ({...e, geo: null}));
-      const c = {id: nextCen++, nome: String(d.nome).slice(0, 40), params: d.params, estacoes: est,
-                 R: calcular(d.params, est), hora: Date.now()};
+      const c = {id: nextCen++, nome: String(d.nome).slice(0, 40), params: d.params, estacoes: est, pontos: d.pontos || [],
+                 R: calcular(d.params, est, d.pontos), hora: Date.now()};
       cenarios.push(c); marcados.add(c.id);
     });
     persistir(); renderCen(); comparar();
@@ -799,6 +942,16 @@ function mudancas(a, b) {          // o que foi alterado de a para b
     if (o.op !== e.op) out.push(`${e.nome}: ${e.op ? 'passou a precisar' : 'deixou de precisar'} de operador`);
   });
   a.estacoes.forEach(o => { if (!mb.has(o.id)) out.push(`Estação "${o.nome}" removida`); });
+  const pa = new Map((a.pontos || []).map(p => [p.id, p])), pb = new Map((b.pontos || []).map(p => [p.id, p]));
+  (b.pontos || []).forEach(p => {
+    const o = pa.get(p.id);
+    if (!o) { out.push(`Ponto intermediário "${p.nome}" adicionado`); return; }
+    if (o.nome !== p.nome) out.push(`Ponto intermediário renomeado: "${o.nome}" → "${p.nome}"`);
+    const d = Math.hypot(p.x - o.x, p.z - o.z);
+    if (d > 0.01) out.push(`Ponto "${p.nome}": movido ${f1(d)} m, de (${o.x}; ${o.z}) para (${p.x}; ${p.z})`);
+    if (o.de !== p.de || o.para !== p.para) out.push(`Ponto "${p.nome}": trecho alterado`);
+  });
+  (a.pontos || []).forEach(o => { if (!pb.has(o.id)) out.push(`Ponto intermediário "${o.nome}" removido`); });
   const ordA = a.estacoes.filter(e => mb.has(e.id)).map(e => e.id).join();
   const ordB = b.estacoes.filter(e => ma.has(e.id)).map(e => e.id).join();
   if (ordA !== ordB) out.push('Ordem das estações na linha alterada');
@@ -866,6 +1019,10 @@ function comparar() {
     tl.push({type: 'scatter', mode: 'markers', name: 'Posto ' + c.nome, showlegend: false,
       marker: {symbol: 'diamond-open', size: 12, color: corDe(c), line: {width: 2}},
       x: [c.params.base_x], y: [c.params.base_z], hovertemplate: 'Posto dos operadores<extra>' + esc(c.nome) + '</extra>'});
+    if ((c.pontos || []).length) tl.push({type: 'scatter', mode: 'markers', name: 'Pontos ' + c.nome, showlegend: false,
+      marker: {symbol: 'triangle-up-open', size: 11, color: corDe(c), line: {width: 2}},
+      x: c.pontos.map(p => p.x), y: c.pontos.map(p => p.z), text: c.pontos.map(p => p.nome),
+      hovertemplate: '%{text}<extra>' + esc(c.nome) + '</extra>'});
   });
   Plotly.newPlot('c_lay', tl, {...LAY, margin: {l: 48, r: 12, t: 8, b: 40},
     xaxis: {title: 'X (m)', zeroline: false}, yaxis: {title: 'Z (m)', autorange: 'reversed', scaleanchor: 'x', zeroline: false},
@@ -888,7 +1045,7 @@ $('c_ref').addEventListener('change', comparar);
 try {
   JSON.parse(localStorage.getItem(LS) || '[]').forEach(d => {
     const est = d.estacoes.map(e => ({...e, geo: null}));
-    const c = {id: nextCen++, nome: d.nome, params: d.params, estacoes: est, R: calcular(d.params, est), hora: null};
+    const c = {id: nextCen++, nome: d.nome, params: d.params, estacoes: est, pontos: d.pontos || [], R: calcular(d.params, est, d.pontos), hora: null};
     cenarios.push(c); marcados.add(c.id);
   });
 } catch (e) { cenarios = []; }

@@ -108,6 +108,18 @@ small.ruim{color:var(--alerta);font-weight:600}
 #hud_passos button{padding:1px 6px;font-size:12px;border-radius:2px;font-variant-numeric:tabular-nums}
 #hud_passos button.on{background:var(--azul);color:#fff}
 #hud_info{color:var(--muda);margin-top:3px;font-variant-numeric:tabular-nums}
+#lista_pt{list-style:none;margin:10px 0 0;padding:0;border:1px solid var(--linha);background:#fff}
+#lista_pt:empty::after{content:"Nenhum ponto intermediário.";display:block;padding:10px;color:var(--muda)}
+#lista_pt li{display:grid;grid-template-columns:26px 1fr auto;align-items:center;gap:4px;padding:4px 6px;border-bottom:1px solid var(--linha);cursor:pointer}
+#lista_pt li:last-child{border-bottom:0}
+#lista_pt li.sel{background:#E7E1F0;box-shadow:inset 3px 0 0 #7B5EA7}
+#lista_pt .n{color:#7B5EA7;font-weight:600}
+#lista_pt .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lista_pt .nm small{display:block;color:var(--muda);font-size:11px}
+#lista_pt button{padding:0 5px;border:0;background:none;color:var(--muda);line-height:1.6}
+#lista_pt button.del:hover{color:var(--alerta);background:none}
+#editor_pt{margin-top:10px}
+#editor_pt[hidden]{display:none}
 @media (max-width:900px){
   body{grid-template-columns:1fr;display:block}
   aside{height:auto;border-right:0;border-bottom:1px solid var(--linha)}
@@ -117,8 +129,8 @@ small.ruim{color:var(--alerta);font-weight:600}
 </head>
 <body>
 <aside>
-  <h1>Layout 3D</h1>
-  <p class="sub">Simulador</p>
+  <h1>Simulador lean de fábrica</h1>
+  <p class="sub">Linha de produção com operadores, layout 3D e análise de gargalo. Roda 100% no navegador.</p>
 
   <section class="bloco">
     <h2>Estações</h2>
@@ -154,7 +166,27 @@ small.ruim{color:var(--alerta);font-weight:600}
       <div class="dupla">
         <div><label for="e_passo">Passo das setas (m)</label><input type="number" id="e_passo" value="0.5" min="0.001" step="0.01"></div>
       </div>
-     
+      <p class="dica">Com a estação selecionada, use as setas do teclado para movê-la. O passo aparece no visor: escolha lá, ou use as teclas [ e ] para diminuir ou aumentar. Shift = 10× o passo. Clicar no piso continua funcionando.</p>
+    </div>
+  </section>
+
+  <section class="bloco">
+    <h2>Pontos intermediários</h2>
+    <p class="dica" style="margin-top:0">Lugares por onde o operador é obrigado a passar ao ir de um local a outro (ex.: ferramental, corredor, posto de EPI). Vale nos dois sentidos.</p>
+    <button id="btnAddPt" type="button" style="width:100%;margin-top:8px">Adicionar ponto intermediário</button>
+    <ul id="lista_pt"></ul>
+    <div id="editor_pt" hidden>
+      <label for="pt_nome">Nome</label>
+      <input type="text" id="pt_nome" maxlength="40">
+      <div class="dupla">
+        <div><label for="pt_x">Posição X (m)</label><input type="number" id="pt_x" step="0.5"></div>
+        <div><label for="pt_z">Posição Z (m)</label><input type="number" id="pt_z" step="0.5"></div>
+      </div>
+      <label for="pt_de">O operador passa por aqui ao ir entre</label>
+      <select id="pt_de"></select>
+      <label for="pt_para">e</label>
+      <select id="pt_para"></select>
+      <p class="dica">Mova o ponto no 3D com as setas do teclado ou clicando no piso, como as estações. Com vários pontos no mesmo trecho, eles são visitados na ordem da lista.</p>
     </div>
   </section>
 
@@ -174,6 +206,8 @@ small.ruim{color:var(--alerta);font-weight:600}
       <div><label for="p_bx">Posto dos operadores X</label><input type="number" id="p_bx" value="-3" step="0.5"></div>
       <div><label for="p_bz">Posto dos operadores Z</label><input type="number" id="p_bz" value="4" step="0.5"></div>
     </div>
+    <button id="btnPosto" type="button" style="margin-top:8px;width:100%">Selecionar posto no 3D</button>
+    <p class="dica">Também dá para clicar no disco amarelo no 3D. Depois mova com as setas do teclado ou clicando no piso, igual às estações.</p>
     <div class="dupla">
       <div><label for="p_vt">Transporte de peças (m/min)</label><input type="number" id="p_vt" value="60" min="1"></div>
       <div><label for="p_seed">Semente aleatória</label><input type="number" id="p_seed" value="1" min="0"></div>
@@ -226,6 +260,7 @@ small.ruim{color:var(--alerta);font-weight:600}
     <span><i style="background:var(--cinza)"></i>Ocioso</span>
     <span><i style="background:#1F4E79"></i>Peças na fila</span>
     <span><i style="background:#F2B705"></i>Operador</span>
+    <span><i style="background:#7B5EA7"></i>Ponto intermediário</span>
   </div>
 
   <div id="cmp" hidden>
