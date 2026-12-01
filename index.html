@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador lean de fábrica</title>
+<style>
+:root{
+  --papel:#E6EAEE; --painel:#F6F7F8; --tinta:#1B2B3C; --muda:#5E6C7B; --linha:#C7D0D9;
+  --azul:#1F4E79; --verde:#2E9E5B; --ambar:#E8A317; --cinza:#C5CDD6; --alerta:#C8452D;
+  --fonte:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:14px/1.45 var(--fonte);color:var(--tinta);background:var(--painel);display:grid;grid-template-columns:340px minmax(0,1fr)}
+aside{border-right:1px solid var(--linha);height:100vh;overflow-y:auto;padding:0 16px 24px}
+main{height:100vh;overflow-y:auto}
+h1{font-size:18px;font-weight:600;margin:16px 0 2px}
+.sub{color:var(--muda);margin:0 0 12px;font-size:13px}
+h2{font-size:14px;font-weight:600;margin:0 0 8px}
+section.bloco{border-top:1px solid var(--linha);padding:14px 0}
+label{display:block;font-size:13px;color:var(--muda);margin:8px 0 2px}
+input[type=text],input[type=number],select{width:100%;font:inherit;color:var(--tinta);background:#fff;border:1px solid var(--linha);padding:5px 7px;border-radius:3px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--azul);outline-offset:1px}
+.dupla{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.check{display:flex;align-items:center;gap:6px;margin:8px 0 0;color:var(--tinta)}
+.check input{margin:0}
+button{font:inherit;cursor:pointer;border:1px solid var(--azul);background:#fff;color:var(--azul);padding:6px 10px;border-radius:3px}
+button:hover{background:#EAF0F6}
+button.principal{background:var(--azul);color:#fff;width:100%;padding:9px;font-weight:500}
+button.principal:hover{background:#17405f}
+button:disabled{opacity:.5;cursor:wait}
+.linha-btn{display:flex;gap:8px}
+.linha-btn>*{flex:1}
+.arquivo{display:block;text-align:center;border:1px dashed var(--azul);color:var(--azul);padding:8px;border-radius:3px;cursor:pointer;margin:0}
+.arquivo:hover{background:#EAF0F6}
+.arquivo input{display:none}
+#lista{list-style:none;margin:10px 0 0;padding:0;border:1px solid var(--linha);background:#fff}
+#lista:empty::after{content:"Envie um .stl ou adicione uma estação vazia.";display:block;padding:10px;color:var(--muda)}
+#lista li{display:grid;grid-template-columns:22px 1fr auto auto auto;align-items:center;gap:4px;padding:4px 6px;border-bottom:1px solid var(--linha);cursor:pointer}
+#lista li:last-child{border-bottom:0}
+#lista li.sel{background:#DCE7F2;box-shadow:inset 3px 0 0 var(--azul)}
+#lista .n{color:var(--muda);font-variant-numeric:tabular-nums}
+#lista .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lista .tc{color:var(--muda);font-size:12px;font-variant-numeric:tabular-nums}
+#lista button{padding:0 5px;border:0;background:none;color:var(--muda);line-height:1.6}
+#lista button:hover{color:var(--azul);background:none}
+#lista button.del:hover{color:var(--alerta)}
+#editor{margin-top:10px}
+#editor[hidden]{display:none}
+.dica{font-size:12px;color:var(--muda);margin:6px 0 0}
+#viewport{height:56vh;min-height:360px;background:var(--papel);position:relative;border-bottom:1px solid var(--linha)}
+#viewport canvas{display:block}
+#barra{display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--linha);background:var(--painel)}
+#barra input[type=range]{width:100%}
+#barra select{width:auto}
+#tempo-txt{font-variant-numeric:tabular-nums;min-width:110px;text-align:right}
+.legenda{display:flex;gap:14px;font-size:12px;color:var(--muda);padding:6px 16px;border-bottom:1px solid var(--linha)}
+.legenda i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+#res{padding:8px 20px 40px}
+#res[hidden]{display:none}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-top:1px solid var(--linha);border-left:1px solid var(--linha);margin-top:12px}
+.kpi{padding:10px 12px;border-right:1px solid var(--linha);border-bottom:1px solid var(--linha)}
+.kpi b{display:block;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.kpi span{color:var(--muda);font-size:12px}
+#diag{margin:16px 0 0;padding:0 0 0 18px}
+#diag li{margin:4px 0}
+#res h3{font-size:15px;font-weight:600;margin:24px 0 6px}
+table{border-collapse:collapse;width:100%;background:#fff}
+th,td{border:1px solid var(--linha);padding:5px 8px;text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:500;background:var(--painel);color:var(--muda);font-size:13px}
+tr.gargalo td{background:#FBE9E4}
+tr.gargalo td:first-child{box-shadow:inset 3px 0 0 var(--alerta)}
+.graf{width:100%;height:300px}
+.graf.alto{height:340px}
+#c_lista{list-style:none;margin:10px 0 0;padding:0;border:1px solid var(--linha);background:#fff}
+#c_lista:empty::after{content:"Nenhum cenário salvo ainda.";display:block;padding:10px;color:var(--muda)}
+#c_lista li{display:grid;grid-template-columns:18px 10px 1fr auto auto;align-items:center;gap:6px;padding:5px 6px;border-bottom:1px solid var(--linha);cursor:pointer}
+#c_lista li:last-child{border-bottom:0}
+#c_lista li.sel{background:#DCE7F2;box-shadow:inset 3px 0 0 var(--azul)}
+#c_lista .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#c_lista .nm small{display:block;color:var(--muda);font-size:11px}
+#c_lista button{padding:0 5px;border:0;background:none;color:var(--muda);line-height:1.6}
+#c_lista button:hover{color:var(--azul);background:none}
+#c_lista button.del:hover{color:var(--alerta)}
+.cor{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+#c_lista .cor{margin:0}
+#cmp{padding:8px 20px 8px;border-bottom:2px solid var(--azul);background:#fff}
+#cmp[hidden]{display:none}
+#cmp h2{font-size:16px;margin:12px 0 4px}
+#cmp h3{font-size:15px;font-weight:600;margin:22px 0 6px}
+#cmp h4{font-size:13px;margin:12px 0 2px}
+#cmp ul{margin:2px 0 0;padding-left:18px}
+#cmp .ref{display:flex;align-items:center;gap:8px;margin:6px 0 10px;font-size:13px;color:var(--muda)}
+#cmp .ref select{width:auto}
+small.d{margin-left:4px;color:var(--muda);font-size:11px}
+small.bom{color:#1E7A45;font-weight:600}
+small.ruim{color:var(--alerta);font-weight:600}
+#c_tab{overflow-x:auto;display:block}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px}
+.grade .graf{height:240px}
+.grade2{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:8px}
+#hud{position:absolute;left:10px;top:10px;z-index:5;background:rgba(246,247,248,.94);border:1px solid var(--linha);border-radius:3px;padding:6px 8px;font-size:12px;max-width:calc(100% - 20px)}
+#hud_pos{font-weight:600;font-variant-numeric:tabular-nums;margin-bottom:4px}
+#hud .rot{color:var(--muda);margin-right:6px}
+#hud_passos{display:inline-flex;gap:2px;vertical-align:middle}
+#hud_passos button{padding:1px 6px;font-size:12px;border-radius:2px;font-variant-numeric:tabular-nums}
+#hud_passos button.on{background:var(--azul);color:#fff}
+#hud_info{color:var(--muda);margin-top:3px;font-variant-numeric:tabular-nums}
+@media (max-width:900px){
+  body{grid-template-columns:1fr;display:block}
+  aside{height:auto;border-right:0;border-bottom:1px solid var(--linha)}
+  main{height:auto}
+}
+</style>
+</head>
+<body>
+<aside>
+  <h1>Simulador lean de fábrica</h1>
+  <p class="sub">Linha de produção com operadores, layout 3D e análise de gargalo. Roda 100% no navegador.</p>
+
+  <section class="bloco">
+    <h2>Estações</h2>
+    <label class="arquivo">Enviar modelos .stl
+      <input type="file" id="arq" accept=".stl" multiple>
+    </label>
+    <div class="linha-btn" style="margin-top:8px">
+      <button id="btnAdd" type="button">Estação vazia</button>
+      <button id="btnExemplo" type="button">Carregar exemplo</button>
+    </div>
+    <ul id="lista"></ul>
+
+    <div id="editor" hidden>
+      <label for="e_nome">Nome</label>
+      <input type="text" id="e_nome" maxlength="40">
+      <div class="dupla">
+        <div><label for="e_tc">Tempo de ciclo (min)</label><input type="number" id="e_tc" min="0.05" step="0.1"></div>
+        <div><label for="e_cv">Variação do ciclo (0 a 1)</label><input type="number" id="e_cv" min="0" max="1" step="0.05"></div>
+      </div>
+      <div class="dupla">
+        <div><label for="e_x">Posição X (m)</label><input type="number" id="e_x" step="0.5"></div>
+        <div><label for="e_z">Posição Z (m)</label><input type="number" id="e_z" step="0.5"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="e_op"> Precisa de operador</label>
+      <div id="e_stl_box">
+        <div class="dupla">
+          <div><label for="e_esc">Escala do STL</label><input type="number" id="e_esc" step="any" min="0.0001"></div>
+          <div><label class="check" style="margin-top:28px"><input type="checkbox" id="e_zup"> Eixo Z para cima</label></div>
+        </div>
+        <p class="dica" id="e_ext"></p>
+      </div>
+      <label class="check"><input type="checkbox" id="mover" checked> Clicar no piso move a estação</label>
+      <div class="dupla">
+        <div><label for="e_passo">Passo das setas (m)</label><input type="number" id="e_passo" value="0.5" min="0.001" step="0.01"></div>
+      </div>
+      <p class="dica">Com a estação selecionada, use as setas do teclado para movê-la. O passo aparece no visor: escolha lá, ou use as teclas [ e ] para diminuir ou aumentar. Shift = 10× o passo. Clicar no piso continua funcionando.</p>
+    </div>
+  </section>
+
+  <section class="bloco">
+    <h2>Parâmetros</h2>
+    <div class="dupla">
+      <div><label for="p_dur">Duração (min)</label><input type="number" id="p_dur" value="480" min="1"></div>
+      <div><label for="p_che">Chegada média (min)</label><input type="number" id="p_che" value="5" min="0.05" step="0.5"></div>
+    </div>
+    <label for="p_dist">Distribuição das chegadas</label>
+    <select id="p_dist"><option value="exponencial">Exponencial</option><option value="constante">Constante</option></select>
+    <div class="dupla">
+      <div><label for="p_nop">Operadores</label><input type="number" id="p_nop" value="1" min="0" max="50"></div>
+      <div><label for="p_vop">Velocidade a pé (m/min)</label><input type="number" id="p_vop" value="72" min="1"></div>
+    </div>
+    <div class="dupla">
+      <div><label for="p_bx">Posto dos operadores X</label><input type="number" id="p_bx" value="-3" step="0.5"></div>
+      <div><label for="p_bz">Posto dos operadores Z</label><input type="number" id="p_bz" value="4" step="0.5"></div>
+    </div>
+    <div class="dupla">
+      <div><label for="p_vt">Transporte de peças (m/min)</label><input type="number" id="p_vt" value="60" min="1"></div>
+      <div><label for="p_seed">Semente aleatória</label><input type="number" id="p_seed" value="1" min="0"></div>
+    </div>
+  </section>
+
+  <section class="bloco">
+    <button class="principal" id="btnSim" type="button">Simular</button>
+    <p class="dica" id="msg"></p>
+  </section>
+  <section class="bloco">
+    <h2>Cenários</h2>
+    <label for="c_nome">Nome do cenário</label>
+    <input type="text" id="c_nome" maxlength="40" placeholder="ex.: Layout inicial">
+    <div class="linha-btn" style="margin-top:8px">
+      <button id="c_novo" type="button">Salvar como novo</button>
+      <button id="c_atual" type="button" disabled>Atualizar ativo</button>
+    </div>
+    <p class="dica">Salvar já roda a simulação com o layout e os parâmetros atuais. Clique num cenário para carregá-lo; marque 2 ou mais para comparar.</p>
+    <ul id="c_lista"></ul>
+    <div class="linha-btn" style="margin-top:8px">
+      <button id="c_exp" type="button">Exportar</button>
+      <label class="arquivo" style="padding:6px 10px">Importar<input type="file" id="c_imp" accept=".json"></label>
+    </div>
+  </section>
+
+</aside>
+
+<main>
+  <div id="viewport">
+    <div id="hud">
+      <div id="hud_pos"></div>
+      <div><span class="rot">Passo (m):</span><span id="hud_passos"></span></div>
+      <div id="hud_info"></div>
+      <button type="button" id="hud_topo" style="margin-top:5px;padding:2px 8px;font-size:12px">Vista superior</button>
+    </div>
+  </div>
+  <div id="barra">
+    <button id="btnPlay" type="button">Reproduzir</button>
+    <input type="range" id="tempo" min="0" max="480" step="0.1" value="0" aria-label="Tempo simulado">
+    <span id="tempo-txt">0 / 480 min</span>
+    <select id="vel" aria-label="Velocidade da animação">
+      <option value="5">5 min/s</option><option value="15" selected>15 min/s</option>
+      <option value="40">40 min/s</option><option value="120">120 min/s</option>
+    </select>
+  </div>
+  <div class="legenda">
+    <span><i style="background:var(--verde)"></i>Trabalhando</span>
+    <span><i style="background:var(--ambar)"></i>Aguardando operador</span>
+    <span><i style="background:var(--cinza)"></i>Ocioso</span>
+    <span><i style="background:#1F4E79"></i>Peças na fila</span>
+    <span><i style="background:#F2B705"></i>Operador</span>
+  </div>
+
+  <div id="cmp" hidden>
+    <h2>Comparação de cenários</h2>
+    <div class="ref"><label for="c_ref" style="margin:0">Referência</label><select id="c_ref"></select>
+      <span>Verde = melhor que a referência, vermelho = pior.</span></div>
+    <table id="c_tab"></table>
+    <h3>O que mudou em relação à referência</h3>
+    <div id="c_diff"></div>
+    <h3>Indicadores</h3>
+    <div class="grade"><div id="c_g1" class="graf"></div><div id="c_g2" class="graf"></div><div id="c_g3" class="graf"></div><div id="c_g4" class="graf"></div></div>
+    <h3>Ocupação por estação (%)</h3>
+    <div id="c_util" class="graf"></div>
+    <h3>Layout visto de cima (○ = posto dos operadores)</h3>
+    <div id="c_lay" class="graf alto"></div>
+    <h3>Diagrama de espaguete por cenário (vista superior, mesma escala)</h3>
+    <div id="c_esp" class="grade2"></div>
+    <h3>WIP ao longo do tempo</h3>
+    <div id="c_wip" class="graf"></div>
+  </div>
+
+  <div id="res" hidden>
+    <div class="kpis" id="kpis"></div>
+    <ul id="diag"></ul>
+    <h3>Utilização por estação</h3>
+    <table id="t_est"></table>
+    <h3>Operadores</h3>
+    <table id="t_op"></table>
+    <h3>Diagrama de espaguete (vista superior)</h3>
+    <p class="dica">Cada linha é um deslocamento de operador, com a cor do operador; onde as linhas se acumulam, o trânsito é maior. Os números vermelhos contam as viagens por trecho. A cor de fundo da estação vai de clara a avermelhada conforme a ocupação, e a borda vermelha marca o gargalo. Ligue "Fluxo de peças" na legenda para ver o caminho do material.</p>
+    <div id="g_esp" class="graf"></div>
+    <h3>Distribuição do tempo por estação (%)</h3>
+    <div id="g_util" class="graf"></div>
+    <h3>Linha do tempo dos estados (Gantt)</h3>
+    <div id="g_gantt" class="graf alto"></div>
+    <h3>Fluxo de peças (Sankey)</h3>
+    <div id="g_sankey" class="graf"></div>
+    <h3>Peças em processo (WIP) ao longo do tempo</h3>
+    <div id="g_wip" class="graf"></div>
+  </div>
+</main>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/OrbitControls.js"></script>
+<script src="lib/STLLoader.js"></script>
+<script src="lib/plotly.min.js" charset="utf-8"></script>
+<script src="sim.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
