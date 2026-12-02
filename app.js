@@ -786,8 +786,17 @@ function espaguete(div, r, lim, altura, titulo) {
 }
 
 // ---------- resultados ----------
+// Os gráficos ficam sobre fundo branco (.graf): texto e eixos precisam ser escuros.
+const TXT_G = '#1B2B3C', TXT_EIXO = '#3A4A5C';
+const _eixoBase = {gridcolor: '#E3E8EE', showline: true, linecolor: '#9AA7B5', linewidth: 1,
+                   ticks: 'outside', tickcolor: '#9AA7B5', zerolinecolor: '#C5CDD6',
+                   tickfont: {size: 11, color: TXT_EIXO}, title: {font: {size: 12, color: TXT_EIXO}}};
 const LAY = {paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
-             font: {family: 'IBM Plex Sans, system-ui, sans-serif', color: '#E6F1FF', size: 12},
+             font: {family: 'IBM Plex Sans, system-ui, sans-serif', color: TXT_G, size: 12},
+             template: {layout: {
+               xaxis: _eixoBase, yaxis: _eixoBase,
+               legend: {font: {size: 12, color: TXT_G}},
+               title: {font: {size: 14, color: TXT_G}}}},
              margin: {l: 120, r: 12, t: 8, b: 40}};
 const CFG = {displayModeBar: false, responsive: true};
 const f1 = v => (v ?? 0).toLocaleString('pt-BR', {maximumFractionDigits: 1});
@@ -850,11 +859,12 @@ function graficos() {
   const ix = n => nos.indexOf(n);
   Plotly.newPlot('g_sankey', [{type: 'sankey', arrangement: 'snap',
     node: {label: nos, pad: 16, thickness: 16, color: '#1F4E79'},
+    textfont: {color: TXT_G, size: 12},
     link: {source: R.flows.map(f => ix(f.de)), target: R.flows.map(f => ix(f.para)),
-           value: R.flows.map(f => f.qtd), color: 'rgba(0,200,255,.35)'}}],
+           value: R.flows.map(f => f.qtd), color: 'rgba(31,78,121,.25)'}}],
     {...LAY, margin: {l: 10, r: 10, t: 8, b: 8}}, CFG);
 
-  Plotly.newPlot('g_wip', [{type: 'scatter', mode: 'lines', line: {shape: 'hv', color: '#00C8FF', width: 2},
+  Plotly.newPlot('g_wip', [{type: 'scatter', mode: 'lines', line: {shape: 'hv', color: '#0077B6', width: 2},
     x: R.wip.map(p => p[0]), y: R.wip.map(p => p[1])}],
     {...LAY, margin: {l: 48, r: 12, t: 8, b: 40}, xaxis: {title: 'minutos'}, yaxis: {title: 'peças'}}, CFG);
   espaguete('g_esp', R, limitesEsp([R]), 460);
