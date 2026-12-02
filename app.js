@@ -1175,4 +1175,37 @@ try {
 } catch (e) { cenarios = []; }
 renderCen(); comparar();
 
+// ---------- limpar ----------
+const PINI = Object.fromEntries(Object.entries(PMAP).map(([k, id]) => [k, $(id).value]));
+
+function limparTudo() {
+  if (!confirm('Limpar estações, pontos, parâmetros e resultados? (Os cenários salvos são mantidos.)')) return;
+  playing = false; $('btnPlay').textContent = 'Reproduzir';
+  estacoes.forEach(e => { if (e._c) e._c.geo.dispose(); });
+  estacoes = []; pontos = [];
+  selId = null; selPonto = null; selBase = false; nextId = 1; nextPid = 1;
+  R = null; vis = {}; opMeshes = [];
+  limpar(grpOp);
+  Object.entries(PMAP).forEach(([k, id]) => { $(id).value = PINI[k]; });
+  ['g_util', 'g_gantt', 'g_sankey', 'g_wip', 'g_esp'].forEach(id => { try { Plotly.purge(id); } catch (e) {} });
+  $('res').hidden = true; $('aviso').hidden = true;
+  $('tempo').max = PINI.duracao; $('tempo').value = 0; $('tempo-txt').textContent = '0 / ' + PINI.duracao + ' min';
+  cenAtivo = null; $('c_nome').value = '';
+  renderLista(); if (typeof renderListaPt === 'function') renderListaPt();
+  preencherEditor(); desenhar(); renderCen();
+  $('msg').textContent = 'Tudo limpo. Adicione estações ou use "Carregar exemplo".';
+}
+$('btnLimpar').addEventListener('click', limparTudo);
+
+$('c_limpar').addEventListener('click', () => {
+  if (!cenarios.length) { $('msg').textContent = 'Nenhum cenário salvo.'; return; }
+  if (!confirm(`Apagar TODOS os ${cenarios.length} cenários salvos? Isso não pode ser desfeito.`)) return;
+  cenarios = []; marcados.clear(); cenAtivo = null;
+  try { localStorage.removeItem(LS); } catch (e) {}
+  $('c_nome').value = '';
+  renderCen(); comparar();
+  $('msg').textContent = 'Cenários apagados.';
+});
+
+
 $('btnExemplo').click();
