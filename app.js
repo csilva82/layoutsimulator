@@ -727,7 +727,7 @@ function espaguete(div, r, lim, altura, titulo) {
       line: {color: ehG ? '#C8452D' : '#5E6C7B', width: ehG ? 2.5 : 1}});
     tx.push(e.x); ty.push(e.z); tt.push(`${i + 1}. ${e.nome}`);
   });
-  const traces = [{type: 'scatter', mode: 'text', x: tx, y: ty, text: tt, textfont: {size: 11, color: '#1B2B3C'},
+  const traces = [{type: 'scatter', mode: 'text', x: tx, y: ty, text: tt, textfont: {size: 12, color: '#1B2B3C'},
                    hoverinfo: 'skip', showlegend: false}];
 
   const pos = new Map(L.estacoes.map(e => [e.nome, e]));
@@ -737,7 +737,7 @@ function espaguete(div, r, lim, altura, titulo) {
     if (a && b) { fx.push(a.x, b.x, null); fz.push(a.z, b.z, null); }
   });
   traces.push({type: 'scatter', mode: 'lines', name: 'Fluxo de peças', x: fx, y: fz, visible: 'legendonly',
-               line: {color: '#8A96A3', width: 2, dash: 'dash'}, hoverinfo: 'skip'});
+               line: {color: '#6B7785', width: 2, dash: 'dash'}, hoverinfo: 'skip'});
 
   let distAll = 0, viagens = 0;
   const pares = new Map();
@@ -752,11 +752,11 @@ function espaguete(div, r, lim, altura, titulo) {
     });
     viagens += o.segs.length; distAll += o.distancia;
     traces.push({type: 'scatter', mode: 'lines', name: `${o.nome} (${f1(o.distancia)} m)`, x, y: z,
-                 line: {color: CORES_OP[k % CORES_OP.length], width: 2}, opacity: 0.3, hoverinfo: 'skip'});
+                 line: {color: CORES_OP[k % CORES_OP.length], width: 2.5}, opacity: 0.5, hoverinfo: 'skip'});
   });
   const pv = [...pares.values()];
   traces.push({type: 'scatter', mode: 'text', x: pv.map(p => p.x), y: pv.map(p => p.z),
-               text: pv.map(p => p.n + '×'), textfont: {size: 10, color: '#C8452D'},
+               text: pv.map(p => p.n + '×'), textfont: {size: 11, color: '#A8321D', family: 'JetBrains Mono, monospace'},
                hoverinfo: 'skip', showlegend: false});
   if ((r.pontos || []).length)
     traces.push({type: 'scatter', mode: 'markers+text', name: 'Ponto intermediário',
@@ -773,11 +773,16 @@ function espaguete(div, r, lim, altura, titulo) {
                hovertemplate: 'Posto dos operadores<extra></extra>'});
 
   const txt = titulo ? `${titulo}: ` : '';
-  Plotly.newPlot(div, traces, {...LAY, margin: {l: 44, r: 10, t: 34, b: 40}, shapes,
-    title: {text: `${txt}${f1(distAll)} m andados em ${viagens} deslocamentos`, font: {size: 13}},
-    xaxis: {title: 'X (m)', range: [lim[0], lim[1]], zeroline: false, constrain: 'domain'},
-    yaxis: {title: 'Z (m)', range: [lim[3], lim[2]], zeroline: false, scaleanchor: 'x'},
-    legend: {orientation: 'h', y: -0.18}}, CFG);
+  const TXT = '#1B2B3C', EIXO = '#3A4A5C', GRADE = '#E3E8EE';
+  const eixo = {zeroline: false, showline: true, linecolor: '#9AA7B5', linewidth: 1, ticks: 'outside',
+                tickcolor: '#9AA7B5', gridcolor: GRADE, tickfont: {size: 11, color: EIXO}};
+  Plotly.newPlot(div, traces, {...LAY, margin: {l: 52, r: 14, t: 40, b: 70}, shapes,
+    font: {...LAY.font, color: TXT},
+    title: {text: `${txt}${f1(distAll)} m andados em ${viagens} deslocamentos`,
+            font: {size: 14, color: TXT}, x: 0.02, xanchor: 'left'},
+    xaxis: {...eixo, title: {text: 'X (m)', font: {size: 12, color: EIXO}}, range: [lim[0], lim[1]], constrain: 'domain'},
+    yaxis: {...eixo, title: {text: 'Z (m)', font: {size: 12, color: EIXO}}, range: [lim[3], lim[2]], scaleanchor: 'x'},
+    legend: {orientation: 'h', y: -0.2, font: {size: 12, color: TXT}}}, CFG);
 }
 
 // ---------- resultados ----------
