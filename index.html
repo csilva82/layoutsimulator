@@ -688,7 +688,10 @@ small.ruim{color:var(--alerta);font-weight:600}
   </section>
 
   <section class="bloco">
-    <button class="principal" id="btnSim" type="button">Simular</button>
+    <div class="linha-btn">
+      <button class="principal" id="btnSim" type="button">Simular</button>
+      <button id="btnLimpar" type="button" title="Zera estações, pontos, parâmetros e resultados">Limpar</button>
+    </div>
     <p class="dica" id="msg"></p>
   </section>
   <section class="bloco">
@@ -703,6 +706,7 @@ small.ruim{color:var(--alerta);font-weight:600}
     <ul id="c_lista"></ul>
     <div class="linha-btn" style="margin-top:8px">
       <button id="c_exp" type="button">Exportar</button>
+      <button id="c_limpar" type="button" title="Apaga todos os cenários salvos">Apagar todos</button>
       <label class="arquivo" style="padding:6px 10px">Importar<input type="file" id="c_imp" accept=".json"></label>
     </div>
   </section>
@@ -784,7 +788,7 @@ small.ruim{color:var(--alerta);font-weight:600}
 <script src="lib/OrbitControls.js"></script>
 <script src="lib/STLLoader.js"></script>
 <script src="lib/plotly.min.js" charset="utf-8"></script>
-<script src="sim.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="sim.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>
